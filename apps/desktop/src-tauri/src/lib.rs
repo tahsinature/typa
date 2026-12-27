@@ -488,9 +488,14 @@ pub fn run() {
             let app_menu = SubmenuBuilder::new(app, "Typa")
                 .item(&about)
                 .item(&preferences)
-                .separator()
-                .quit_with_text("Quit Typa")
-                .build()?;
+                .separator();
+            #[cfg(target_os = "macos")]
+            let app_menu = app_menu
+                .hide_with_text("Hide Typa")
+                .hide_others()
+                .show_all()
+                .separator();
+            let app_menu = app_menu.quit_with_text("Quit Typa").build()?;
 
             let file_menu = SubmenuBuilder::new(app, "File").item(&new_window).build()?;
 

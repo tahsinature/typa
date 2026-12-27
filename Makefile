@@ -1,4 +1,4 @@
-.PHONY: setup dev build dmg clean size
+.PHONY: setup dev build dmg clean clean-builds size
 
 # One-time setup on a fresh macOS machine (Xcode CLT, Rust, bun, deps)
 setup:
@@ -30,6 +30,10 @@ size:
 # Clean Rust build artifacts
 clean:
 	cd apps/desktop/src-tauri && cargo clean
+
+# Remove build caches and bundles. Stop dev/builds first; the next build is slower.
+clean-builds: clean
+	rm -rf apps/desktop/dist
 
 # Open dev server in browser
 open:
