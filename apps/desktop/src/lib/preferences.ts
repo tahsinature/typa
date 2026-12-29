@@ -3,13 +3,14 @@ import { listen } from '@tauri-apps/api/event';
 import { useSettingsStore } from '@/stores/settingsStore';
 
 type SettingsState = ReturnType<typeof useSettingsStore.getState>;
-type Preferences = Pick<SettingsState, 'theme' | 'layout' | 'sidebarOpen' | 'fontSize' | 'paletteStyle'>;
+type Preferences = Pick<SettingsState, 'theme' | 'layout' | 'sidebarOpen' | 'sidebarView' | 'fontSize' | 'paletteStyle'>;
 
 function snapshot(state: SettingsState): Preferences {
   return {
     theme: state.theme,
     layout: state.layout,
     sidebarOpen: state.sidebarOpen,
+    sidebarView: state.sidebarView,
     fontSize: state.fontSize,
     paletteStyle: state.paletteStyle,
   };

@@ -15,6 +15,18 @@ use std::cell::{Cell, RefCell};
 use tauri::AppHandle;
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
+fn open_url(url: &str) {
+    if let Some(url) = NSURL::URLWithString(&NSString::from_str(url)) {
+        NSWorkspace::sharedWorkspace().openURL(&url);
+    }
+}
+
+fn copy_text(text: &str) -> bool {
+    let pasteboard = NSPasteboard::generalPasteboard();
+    pasteboard.clearContents();
+    pasteboard.setString_forType(&NSString::from_str(text), unsafe { NSPasteboardTypeString })
+}
+
 thread_local! {
     static CONTROLLER: RefCell<Option<Retained<PreferencesController>>> = const { RefCell::new(None) };
 }
@@ -81,9 +93,7 @@ define_class!(
         #[unsafe(method(updateAction:))]
         fn update_action(&self, _: &NSButton) {
             if crate::updater::snapshot().phase == crate::updater::Phase::Unconfigured {
-                if let Some(url) = NSURL::URLWithString(&NSString::from_str("https://github.com/tahsinature/typa/releases/latest")) {
-                    NSWorkspace::sharedWorkspace().openURL(&url);
-                }
+                open_url(super::about::RELEASES);
             } else {
                 crate::updater::advance(self.ivars().app.clone());
             }
@@ -94,11 +104,27 @@ define_class!(
             let state = crate::updater::snapshot();
             if let Some(error) = state.error {
                 let details = format!("Typa {}\nUpdate status: {:?}\n{}", self.ivars().app.package_info().version, state.phase, error);
-                let pasteboard = NSPasteboard::generalPasteboard();
-                pasteboard.clearContents();
-                if pasteboard.setString_forType(&NSString::from_str(&details), unsafe { NSPasteboardTypeString }) {
+                if copy_text(&details) {
                     sender.setTitle(&NSString::from_str("Copied"));
                 }
+            }
+        }
+
+        #[unsafe(method(openAboutLink:))]
+        fn open_about_link(&self, sender: &NSButton) {
+            if let Some(url) = super::about::link_url(sender.tag()) {
+                open_url(url);
+            }
+        }
+
+        #[unsafe(method(copyVersion:))]
+        fn copy_version(&self, sender: &NSButton) {
+            let version = self.ivars().app.package_info().version.to_string();
+            if copy_text(&version) {
+                let check = NSImage::imageWithSystemSymbolName_accessibilityDescription(
+                    &NSString::from_str("checkmark"), Some(&NSString::from_str("Copied")),
+                );
+                sender.setImage(check.as_deref());
             }
         }
 
@@ -219,7 +245,7 @@ impl PreferencesController {
             self.ivars().window.setContentView(Some(&pane.view));
         } else if self.ivars().pane.get() == ABOUT_PANE {
             let view = super::about::pane(
-                self.mtm(),
+                self,
                 &self.ivars().app.package_info().version.to_string(),
             );
             self.ivars().window.setContentView(Some(&view));

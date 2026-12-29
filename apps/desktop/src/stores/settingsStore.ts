@@ -17,11 +17,15 @@ function applyTheme(resolved: 'dark' | 'light') {
 
 export type PaletteStyle = 'raycast' | 'linear' | 'arc';
 
+type SidebarView = 'compact' | 'detailed';
+
 interface SettingsStore {
   theme: 'dark' | 'light' | 'system';
   resolvedTheme: 'dark' | 'light';
   layout: 'horizontal' | 'vertical';
   sidebarOpen: boolean;
+  sidebarView: SidebarView;
+  setSidebarView: (view: SidebarView) => void;
   fontSize: number;
   paletteStyle: PaletteStyle;
   setTheme: (theme: 'dark' | 'light' | 'system') => void;
@@ -44,6 +48,8 @@ export const useSettingsStore = create<SettingsStore>()(
       resolvedTheme: getSystemTheme(),
       layout: 'horizontal',
       sidebarOpen: true,
+      sidebarView: 'detailed',
+      setSidebarView: (sidebarView) => set({ sidebarView }),
       fontSize: 13,
       paletteStyle: 'raycast',
 
@@ -91,6 +97,7 @@ export const useSettingsStore = create<SettingsStore>()(
         fontSize: s.fontSize,
         paletteStyle: s.paletteStyle,
         sidebarOpen: s.sidebarOpen,
+        sidebarView: s.sidebarView,
       }),
       onRehydrateStorage: () => (state) => {
         if (!state) return;

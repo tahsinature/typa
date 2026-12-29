@@ -9,8 +9,18 @@ pub struct Preferences {
     pub theme: String,
     pub layout: String,
     pub sidebar_open: bool,
+    #[serde(default)]
+    pub sidebar_view: SidebarView,
     pub font_size: u8,
     pub palette_style: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SidebarView {
+    Compact,
+    #[default]
+    Detailed,
 }
 
 impl Default for Preferences {
@@ -19,6 +29,7 @@ impl Default for Preferences {
             theme: "system".into(),
             layout: "horizontal".into(),
             sidebar_open: true,
+            sidebar_view: SidebarView::Detailed,
             font_size: 13,
             palette_style: "raycast".into(),
         }
@@ -90,4 +101,23 @@ pub fn update(app: &AppHandle, settings: &Preferences) -> Result<bool, String> {
     app.emit("preferences-changed", settings)
         .map_err(|e| e.to_string())?;
     Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn older_preferences_keep_details_and_can_switch_to_compact() {
+        let mut saved = serde_json::to_value(Preferences::default()).unwrap();
+        saved.as_object_mut().unwrap().remove("sidebarView");
+        saved["fontSize"] = 17.into();
+        let mut settings: Preferences = serde_json::from_value(saved).unwrap();
+        assert_eq!(settings.sidebar_view, SidebarView::Detailed);
+        assert_eq!(settings.font_size, 17);
+
+        settings.sidebar_view = SidebarView::Compact;
+        let saved = serde_json::to_value(settings).unwrap();
+        assert_eq!(saved["sidebarView"], "compact");
+    }
 }
