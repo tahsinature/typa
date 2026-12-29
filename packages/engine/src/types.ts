@@ -6,6 +6,8 @@ export interface LineResult {
   /** Calculator label and evaluated expression, when available. */
   item?: string;
   calculation?: string;
+  /** A ~ prefix keeps this result out of automatic summaries. */
+  excluded?: boolean;
 }
 
 export interface EvaluationResult {

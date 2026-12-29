@@ -1,3 +1,4 @@
+import { isSheetName } from './sheet';
 import { CalcError } from './values';
 import { CURRENCY_SYMBOLS } from './currencies';
 
@@ -15,12 +16,16 @@ export interface Token {
 const OPERATORS = ['**', '+=', '-=', '*=', '/=', '+', '-', '−', '*', '×', '·', '/', '÷', '^', '%', '!', '(', ')', ',', ':', '='];
 const NORMALIZED_OPS: Record<string, string> = { '−': '-', '×': '*', '÷': '/', '**': '^' };
 
-const IDENT_START = /[\p{L}_°µμΩÅ′″]/u;
-const IDENT_PART = /[\p{L}\p{N}_°µμΩÅ′″²³]/u;
+// Marks include dependent vowels and viramas. Join controls occur in Bengali conjuncts.
+const IDENTIFIER = /[\p{L}_°′″][\p{L}\p{M}\p{N}\p{Join_Control}_°′″]*/uy;
+
+function asciiDigits(text: string): string {
+  return text.replace(/[০-৯]/g, (digit) => String(digit.charCodeAt(0) - 0x09e6));
+}
 
 export function lineNumber(text: string): number | undefined {
-  const match = text.match(/^(?:line|@)(\d+)$/i);
-  return match ? Number(match[1]) : undefined;
+  const match = text.match(/^(?:line|@)([0-9০-৯]+)$/i);
+  return match ? Number(asciiDigits(match[1])) : undefined;
 }
 
 function isDigit(ch: string | undefined): boolean {
@@ -28,7 +33,9 @@ function isDigit(ch: string | undefined): boolean {
 }
 
 /** Splits an expression into tokens. Thousands commas ("1,234,567") stay inside numbers. */
-export function tokenize(input: string): Token[] {
+export function tokenize(source: string): Token[] {
+  // Each digit occupies one UTF-16 unit, so token offsets still match the original text.
+  const input = asciiDigits(source);
   const tokens: Token[] = [];
   let i = 0;
   let parenDepth = 0;
@@ -48,6 +55,15 @@ export function tokenize(input: string): Token[] {
       continue;
     }
 
+    if (ch === '$') {
+      const name = input.slice(i).match(/^\$[a-z]+\b/i)?.[0].toLowerCase();
+      if (name && isSheetName(name)) {
+        i += name.length;
+        tokens.push({ type: 'ident', text: name, start, end: i });
+        continue;
+      }
+    }
+
     const symbol = CURRENCY_SYMBOLS.find((symbol) => input.startsWith(symbol, i));
     if (symbol) {
       i += symbol.length;
@@ -62,9 +78,11 @@ export function tokenize(input: string): Token[] {
       continue;
     }
 
-    if (IDENT_START.test(ch)) {
-      while (i < input.length && IDENT_PART.test(input[i])) i++;
-      tokens.push({ type: 'ident', text: input.slice(start, i), start, end: i });
+    IDENTIFIER.lastIndex = i;
+    const identifier = IDENTIFIER.exec(source);
+    if (identifier) {
+      i = IDENTIFIER.lastIndex;
+      tokens.push({ type: 'ident', text: identifier[0], start, end: i });
       continue;
     }
 

@@ -114,7 +114,7 @@ class Parser {
   parseStatement(): Node {
     const first = this.peek();
     const op = this.peek(1);
-    if (first.type === 'ident' && !first.text.startsWith('@') && !isKeyword(first.text) && op.type === 'op' && op.text in ASSIGN_OPS) {
+    if (first.type === 'ident' && !/^[@$]/.test(first.text) && !isKeyword(first.text) && op.type === 'op' && op.text in ASSIGN_OPS) {
       this.pos += 2;
       const expr = this.parseConversion();
       this.expectEnd();

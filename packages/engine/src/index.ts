@@ -23,3 +23,4 @@ export {
   searchTransforms,
   getCategories,
 } from './transforms';
+export { calculatorLabels } from './calc/document';

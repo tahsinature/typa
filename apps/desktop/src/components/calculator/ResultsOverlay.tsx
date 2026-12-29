@@ -29,7 +29,7 @@ export function ResultsOverlay({ editor, results, lineHeight }: ResultsOverlayPr
             className="absolute right-0 flex items-center pointer-events-auto pl-6 bg-gradient-to-r from-transparent via-bg to-bg"
             style={{ top, height: lineHeight }}
           >
-            {line.result ? <ResultPill result={line.result} /> : <ErrorMarker message={line.error ?? ""} />}
+            {line.result ? <ResultPill result={line.result} excluded={line.excluded} /> : <ErrorMarker message={line.error ?? ""} />}
           </div>
         );
       })}

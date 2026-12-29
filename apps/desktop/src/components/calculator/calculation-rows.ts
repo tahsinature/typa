@@ -10,7 +10,7 @@ export function buildRows(results: LineResult[], selectedLines: number[]): Calcu
   const selected = new Set(selectedLines);
   const rows: CalculationRow[] = [];
 
-  for (const { line, input, result, error, item, calculation } of results) {
+  for (const { line, input, result, error, item, calculation, excluded } of results) {
     if (selected.size > 0 && !selected.has(line)) continue;
     const text = input.trim();
     if (!text) continue;
@@ -19,7 +19,7 @@ export function buildRows(results: LineResult[], selectedLines: number[]): Calcu
     else if (text.startsWith("//")) rows.push({ kind: "note", line, text: text.replace(/^\/\/\s*/, "") });
     else {
       const expression = text.replace(/\s\/\/.*$/, "");
-      rows.push({ kind: "value", line, item: item ?? "", calculation: calculation ?? expression, result, error });
+      rows.push({ kind: "value", line, item: item ?? "", calculation: excluded ? `~ ${calculation}` : calculation ?? expression, result, error });
     }
   }
   return rows;

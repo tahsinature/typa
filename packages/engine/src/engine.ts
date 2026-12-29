@@ -1,8 +1,7 @@
-import { Calculator, expressionOf, type LineOutcome } from './calc/document';
+import { Calculator, type LineOutcome } from './calc/document';
 import { formatValue } from './calc/format';
 import { calculatorVocabulary, completionItems, type CalculatorVocabulary, type CompletionItem } from './calc/completions';
-import { convert, divide, num, type Value } from './calc/values';
-import { CURRENCY, sameDims } from './calc/dimensions';
+import { SheetStats, sheetNames, type SheetName } from './calc/sheet';
 import type { LineResult } from './types';
 
 export interface SelectionSummary {
@@ -21,7 +20,9 @@ export class TypaEngine {
 
   evaluateDocument(text: string): LineResult[] {
     this.lastOutcomes = this.calculator.evaluate(text);
-    return this.lastOutcomes.map(({ line, input, result, error, item, calculation }) => ({ line, input, result, error, item, calculation }));
+    return this.lastOutcomes.map(({ line, input, result, error, item, calculation, excluded }) => ({
+      line, input, result, error, item, calculation, excluded,
+    }));
   }
 
   /**
@@ -32,23 +33,36 @@ export class TypaEngine {
     this.calculator.currencies.setRates(rates);
   }
 
-  /** Summarizes selected 1-based lines, or the whole sheet without standalone aggregate rows. */
-  summarize(lines?: number[]): SelectionSummary {
-    const outcomes = lines
-      ? lines.map((n) => this.lastOutcomes[n - 1]).filter((outcome) => outcome !== undefined)
-      : this.lastOutcomes.filter((outcome) => !/^(sum|total|avg|average)$/i.test(expressionOf(outcome.input) ?? ''));
-    const values = outcomes
-      .map((outcome) => outcome.value)
-      .filter((v): v is Value => v != null);
-    let { sum, count } = Calculator.sum(values);
-    const currencies = new Set(values.flatMap((value) =>
-      value.kind === 'quantity' && sameDims(value.dims, CURRENCY) ? value.units.map((term) => term.unit.symbol) : [],
-    ));
-    if (sum?.kind === 'quantity' && sameDims(sum.dims, CURRENCY) && currencies.size > 1) {
-      sum = convert(sum, [this.calculator.findUnit('USD')!]);
+  private statsBefore(beforeLine: number): SheetStats {
+    const stats = new SheetStats(this.calculator.findUnit('USD'));
+    for (const row of this.lastOutcomes) {
+      if (row.line >= beforeLine) break;
+      stats.include(row);
     }
+    return stats;
+  }
+
+  /** Explicit selections include derived rows. The sheet skips them to avoid double counting. */
+  summarize(lines?: number[]): SelectionSummary {
+    const stats = lines ? new SheetStats(this.calculator.findUnit('USD')) : this.calculator.sheetStats;
+    if (lines) {
+      for (const line of lines) {
+        const row = this.lastOutcomes[line - 1];
+        if (row) stats.include({ value: row.value, excluded: row.excluded });
+      }
+    }
+    const sum = stats.total;
     if (!sum) return { sum: null, average: null, count: 0 };
-    return { sum: formatValue(sum), average: formatValue(divide(sum, num(count)), 2), count };
+    return { sum: formatValue(sum), average: formatValue(stats.get('$avg')!, 2), count: stats.count };
+  }
+
+  getSheetCompletions(beforeLine: number): CompletionItem[] {
+    const stats = this.statsBefore(beforeLine);
+    return (Object.keys(sheetNames) as SheetName[]).map((label) => {
+      const value = stats.get(label);
+      const preview = value ? formatValue(value, label === '$avg' ? 2 : undefined) : '…';
+      return { label, kind: 'variable', detail: preview + '  ·  ' + sheetNames[label] };
+    });
   }
 
   /** Units, currencies, functions, keywords and the variables of the last evaluated document. */

@@ -7,7 +7,9 @@ import {
 } from './values';
 
 export interface EvalScope {
-  variables: Map<string, Value>;
+  derived: boolean;
+  getVariable(name: string): Value | undefined;
+  setVariable(name: string, value: Value): void;
   resolveRange(start: number, end: number): Value[];
   /** Document-level names: prev, sum, line3, today… Returns undefined when unknown. */
   resolveName(name: string): Value | undefined;
@@ -46,7 +48,7 @@ class Evaluator {
   }
 
   private name(name: string): Value {
-    const variable = this.scope.variables.get(name);
+    const variable = this.scope.getVariable(name);
     if (variable) return variable;
     const lower = name.toLowerCase();
     if (name in CONSTANTS) return num(CONSTANTS[name]);
@@ -122,11 +124,11 @@ class Evaluator {
   private assign(name: string, op: '=' | '+' | '-' | '*' | '/', value: Value): Value {
     let result = value;
     if (op !== '=') {
-      const current = this.scope.variables.get(name);
+      const current = this.scope.getVariable(name);
       if (!current) throw new CalcError(`"${name}" has no value yet`);
       result = this.binary(op, current, value);
     }
-    this.scope.variables.set(name, result);
+    this.scope.setVariable(name, result);
     return result;
   }
 }

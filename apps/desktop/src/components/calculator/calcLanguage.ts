@@ -1,6 +1,6 @@
 import type { Monaco } from "@monaco-editor/react";
 import type { editor, languages, Position } from "monaco-editor";
-import type { CalculatorVocabulary, TypaEngine, CompletionKind } from "@typa/engine";
+import { calculatorLabels, type CalculatorVocabulary, type TypaEngine, type CompletionKind } from "@typa/engine";
 
 export const CALC_LANGUAGE_ID = "typa-calc";
 
@@ -26,20 +26,22 @@ export function registerCalcLanguage(monaco: Monaco, vocabulary: CalculatorVocab
       autoClosingPairs: [{ open: "(", close: ")" }, { open: '"', close: '"' }],
     });
     monaco.languages.registerCompletionItemProvider(CALC_LANGUAGE_ID, {
-      triggerCharacters: ["@"],
+      triggerCharacters: ["@", "$"],
       provideCompletionItems: (model: editor.ITextModel, position: Position) => {
         const source = completionSources.get(model.uri.toString());
         if (!source) return { suggestions: [] };
         const engine = source();
         const prefix = model.getLineContent(position.lineNumber).slice(0, position.column - 1);
-        const reference = prefix.match(/@\d*$/);
-        const items = reference ? engine.getLineCompletions(position.lineNumber) : engine.getCompletions();
+        const reference = prefix.match(/(?:@[0-9০-৯]*|\$[a-z]*)$/i);
+        const sheet = reference?.[0].startsWith("$");
+        const items = sheet ? engine.getSheetCompletions(position.lineNumber)
+          : reference ? engine.getLineCompletions(position.lineNumber) : engine.getCompletions();
         const word = model.getWordUntilPosition(position);
         const start = reference ? position.column - reference[0].length : word.startColumn;
         const range = new monaco.Range(position.lineNumber, start, position.lineNumber, position.column);
         return {
-          suggestions: items.map((item) => ({
-            sortText: reference ? item.label.slice(1).padStart(10, "0") : undefined,
+          suggestions: items.map((item, index) => ({
+            sortText: sheet ? String(index) : reference ? item.label.slice(1).padStart(10, "0") : undefined,
             label: { label: item.label, description: item.detail },
             kind: completionKind(monaco, item.kind),
             insertText: item.insertText ?? item.label,
@@ -74,6 +76,7 @@ function completionKind(monaco: Monaco, kind: CompletionKind): languages.Complet
 
 function calcTokens(vocabulary: CalculatorVocabulary): languages.IMonarchLanguage {
   return {
+    unicode: true,
     defaultToken: "",
     keywords: vocabulary.keywords,
     functions: vocabulary.functions,
@@ -85,15 +88,17 @@ function calcTokens(vocabulary: CalculatorVocabulary): languages.IMonarchLanguag
         [/#.*$/, "calc.heading"],
         [/\/\/.*$/, "comment"],
         [/"[^"]*"/, "string"],
-        [/(?:@|[Ll][Ii][Nn][Ee])\d+\b/, "calc.variable"],
-        [/:/, "operator"],
-        [/[A-Za-z][\w ]*:(?=\s)/, "calc.label"],
-        [/[A-Za-z_]\w*(?=\s*[+\-*/]?=(?!=))/, "calc.variable"],
+        [calculatorLabels.colon, "calc.label"],
+        [calculatorLabels.equals, "calc.label"],
+        [/(?:@|[Ll][Ii][Nn][Ee])[0-9০-৯]+(?![\p{L}\p{M}\p{N}_])/u, "calc.variable"],
+        [/[~:]/, "operator"],
+        [/[\p{L}_][\p{L}\p{M}\p{N}\p{Join_Control}_]*(?=\s*[+\-*/]?=(?!=))/u, "calc.variable"],
         [/0x[0-9a-fA-F]+|0b[01]+|0o[0-7]+/, "number"],
-        [/(\d[\d,]*(\.\d+)?|\.\d+)([eE][+-]?\d+)?/, "number"],
+        [/[0-9০-৯][0-9০-৯,]*(?:\.[0-9০-৯]+)?(?:[eE][+-]?[0-9০-৯]+)?|\.[0-9০-৯]+/, "number"],
+        [/\$[a-zA-Z]+/, "calc.variable"],
         [/[$€£¥₹₩₽₺₱฿₫₦₪৳]/, "calc.currency"],
         [
-          /[A-Za-z_°µΩÅ′″][\w°µΩÅ²³′″]*/,
+          /[\p{L}_°′″][\p{L}\p{M}\p{N}\p{Join_Control}_°′″]*/u,
           {
             cases: {
               "@keywords": "keyword",

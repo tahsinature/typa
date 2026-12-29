@@ -1,3 +1,4 @@
+import { SheetStats, isSheetName } from './sheet';
 import { CurrencyTable } from './currencies';
 import { evaluate, type EvalScope } from './evaluator';
 import { CONSTANTS, FUNCTIONS } from './functions';
@@ -6,7 +7,7 @@ import { lineNumber } from './lexer';
 import { isKeyword, parse, type ParseContext } from './parser';
 import { resolveUnit, findUnit } from './units';
 import {
-  CalcError, type UnitTerm, type Value, add, divide, num, date, setTimeUnitLookup, fromDisplay,
+  CalcError, type UnitTerm, type Value, num, date, setTimeUnitLookup, fromDisplay,
 } from './values';
 
 setTimeUnitLookup((symbol) => findUnit(symbol)!);
@@ -19,6 +20,8 @@ export interface LineOutcome {
   error: string | null;
   item?: string;
   calculation?: string;
+  derived?: boolean;
+  excluded?: boolean;
 }
 
 const DAY_MS = 86400000;
@@ -28,29 +31,34 @@ function isBlockBreak(trimmed: string): boolean {
   return !trimmed || trimmed.startsWith('#');
 }
 
+const LABEL_WORD = /\p{L}[\p{L}\p{M}\p{N}\p{Join_Control}_'’]*/u;
+const LEADING_WORD = new RegExp(`^(${LABEL_WORD.source})\\s+(.+)$`, 'u');
+
+// A single name followed by = is a variable. Multiple words form a label.
+export const calculatorLabels = {
+  colon: /^\s*\p{L}[\p{L}\p{M}\p{N}\p{Join_Control}_'’\s]*:/u,
+  equals: new RegExp(`^\\s*${LABEL_WORD.source}(?:\\s+${LABEL_WORD.source})+\\s*=`, 'u'),
+};
+
 /** Separates explicit labels from expressions and removes notes and comments. */
 function lineParts(raw: string): { item: string; expression: string } | null {
   const trimmed = raw.trim();
   if (!trimmed || trimmed.startsWith('//') || trimmed.startsWith('#')) return null;
-  let expr = trimmed;
-  const label = expr.match(/^([A-Za-z][\w\s]*?):\s+(.+)$/);
-  if (label) expr = label[2];
+  const label = trimmed.match(calculatorLabels.colon) ?? trimmed.match(calculatorLabels.equals);
+  const item = label ? label[0].slice(0, -1).trim() : '';
+  let expr = label ? trimmed.slice(label[0].length) : trimmed;
   expr = expr.replace(/"[^"]*"/g, ' ').replace(/\s\/\/.*$/, '').trim();
-  return expr ? { item: label?.[1].trim() ?? '', expression: expr } : null;
+  return expr ? { item, expression: expr } : null;
 }
 
-/** Removes everything that isn't part of the expression: labels, "quoted notes" and // comments. */
-export function expressionOf(raw: string): string | null {
-  return lineParts(raw)?.expression ?? null;
-}
-
-function lineRange(previous: LineOutcome[], start: number, end: number): Value[] {
+function lineRange(scope: EvalScope, previous: LineOutcome[], start: number, end: number): Value[] {
   if (start < 1 || end < start) throw new CalcError('Use ascending line numbers starting at 1');
   if (end > previous.length) throw new CalcError('Ranges can only reference earlier lines');
 
   const values: Value[] = [];
   for (let line = start; line <= end; line++) {
     const outcome = previous[line - 1];
+    if (outcome.derived) scope.derived = true;
     if (outcome.error) throw new CalcError(`Line ${line} has an error`);
     if (outcome.value) values.push(outcome.value);
   }
@@ -60,7 +68,8 @@ function lineRange(previous: LineOutcome[], start: number, end: number): Value[]
 
 export class Calculator {
   readonly currencies = new CurrencyTable();
-  private variables = new Map<string, Value>();
+  private variables = new Map<string, { value: Value; derived: boolean }>();
+  private sheet = new SheetStats();
   private now: () => number;
 
   constructor(options: { now?: () => number } = {}) {
@@ -68,13 +77,16 @@ export class Calculator {
   }
 
   evaluate(text: string): LineOutcome[] {
-    this.variables = new Map();
+    this.variables.clear();
+    this.sheet = new SheetStats(this.findUnit('USD'));
     const outcomes: LineOutcome[] = [];
     let blockStart = 0;
 
     text.split('\n').forEach((raw, index) => {
       if (isBlockBreak(raw.trim())) blockStart = index + 1;
-      const parts = lineParts(raw);
+      const trimmed = raw.trimStart();
+      const excluded = trimmed.startsWith('~');
+      const parts = lineParts(excluded ? trimmed.slice(1) : raw);
       const base = { line: index + 1, input: raw };
       if (parts === null) {
         outcomes.push({ ...base, value: null, result: null, error: null });
@@ -83,10 +95,12 @@ export class Calculator {
       const expr = parts.expression;
       const block = outcomes.slice(blockStart);
       try {
-        const { value, calculation } = this.evaluateExpression(expr, outcomes, block);
+        const { value, calculation, derived } = this.evaluateExpression(expr, outcomes, block);
         const leadingLabel = expr.slice(0, expr.length - calculation.length).trim();
         const item = [parts.item, leadingLabel].filter(Boolean).join(' ');
-        outcomes.push({ ...base, item, calculation, value, result: formatValue(value), error: null });
+        const row = { ...base, item, calculation, derived, excluded, value, result: formatValue(value), error: null };
+        this.sheet.include(row);
+        outcomes.push(row);
       } catch (e) {
         const error = e instanceof Error ? e.message : String(e);
         outcomes.push({ ...base, item: parts.item, calculation: expr, value: null, result: null, error });
@@ -95,32 +109,21 @@ export class Calculator {
     return outcomes;
   }
 
+  get sheetStats(): SheetStats {
+    return this.sheet;
+  }
+
   /** Variables defined by the last evaluate() call, for autocomplete. */
   variableNames(): string[] {
     return [...this.variables.keys()];
   }
 
-  /** Adds values together, skipping the ones that can't be added to the rest. */
-  static sum(values: Value[]): { sum: Value | null; count: number } {
-    let sum: Value | null = null;
-    let count = 0;
-    for (const v of values) {
-      if (v.kind !== 'quantity') continue;
-      try {
-        sum = sum ? add(sum, v) : v;
-        count++;
-      } catch {
-        // Incompatible units (e.g. km and kg) are left out of the total.
-      }
-    }
-    return { sum, count };
-  }
-
-  private evaluateExpression(expr: string, previous: LineOutcome[], block: LineOutcome[]): { value: Value; calculation: string } {
+  private evaluateExpression(expr: string, previous: LineOutcome[], block: LineOutcome[]): { value: Value; calculation: string; derived: boolean } {
     const scope = this.scopeFor(previous, block);
     const context = this.parseContext();
     try {
-      return { value: evaluate(parse(expr, context), scope), calculation: expr };
+      const value = evaluate(parse(expr, context), scope);
+      return { value, calculation: expr, derived: scope.derived };
     } catch (error) {
       // "Rent 1200": ignore leading words that mean nothing to the calculator.
       const rest = this.withoutLeadingWord(expr);
@@ -134,7 +137,7 @@ export class Calculator {
   }
 
   private withoutLeadingWord(expr: string): string | null {
-    const match = expr.match(/^([A-Za-z][\w'’]*)\s+(.+)$/);
+    const match = expr.match(LEADING_WORD);
     if (!match || this.isKnownWord(match[1])) return null;
     return match[2];
   }
@@ -162,38 +165,55 @@ export class Calculator {
   }
 
   private scopeFor(previous: LineOutcome[], block: LineOutcome[]): EvalScope {
-    return {
-      variables: this.variables,
-      resolveRange: (start, end) => lineRange(previous, start, end),
-      resolveName: (name) => this.documentName(name.toLowerCase(), previous, block),
+    const scope: EvalScope = {
+      derived: false,
+      getVariable: (name) => {
+        const variable = this.variables.get(name);
+        if (variable?.derived) scope.derived = true;
+        return variable?.value;
+      },
+      setVariable: (name, value) => {
+        this.variables.set(name, { value, derived: scope.derived });
+      },
+      resolveRange: (start, end) => lineRange(scope, previous, start, end),
+      resolveName: (name) => this.documentName(scope, name.toLowerCase(), previous, block),
       resolveUnit: (name) => {
         const term = this.findUnit(name);
         return term ? fromDisplay(1, [term]) : undefined;
       },
     };
+    return scope;
   }
 
-  private documentName(name: string, previous: LineOutcome[], block: LineOutcome[]): Value | undefined {
+  private documentName(scope: EvalScope, name: string, previous: LineOutcome[], block: LineOutcome[]): Value | undefined {
+    if (isSheetName(name)) {
+      scope.derived = true;
+      const value = this.sheet.get(name);
+      if (!value) throw new CalcError('No earlier results for ' + name);
+      return value;
+    }
     const lineRef = lineNumber(name);
     if (lineRef !== undefined) {
       const outcome = previous[lineRef - 1];
       if (!outcome?.value) throw new CalcError(`Line ${lineRef} has no result`);
+      if (outcome.derived) scope.derived = true;
       return outcome.value;
     }
-    const blockValues = block.map((o) => o.value).filter((v): v is Value => v !== null);
     switch (name) {
       case 'prev': {
-        const last = [...previous].reverse().find((o) => o.value);
+        const last = [...previous].reverse().find((o) => o.value && !o.excluded);
         if (!last) throw new CalcError('There is no previous result');
+        if (last.derived) scope.derived = true;
         return last.value!;
       }
       case 'sum':
       case 'total':
-        return Calculator.sum(blockValues).sum ?? num(0);
       case 'avg':
       case 'average': {
-        const { sum, count } = Calculator.sum(blockValues);
-        return sum ? divide(sum, num(count)) : num(0);
+        scope.derived = true;
+        const stats = new SheetStats();
+        for (const { value, excluded } of block) stats.include({ value, excluded });
+        return stats.get(name === 'avg' || name === 'average' ? '$avg' : '$total') ?? num(0);
       }
       case 'now': return date(this.now(), false);
       case 'today': return date(this.midnight(), true);

@@ -1,5 +1,5 @@
 import type { SelectionSummary } from "@typa/engine";
-import { useCopy } from "./useCopy";
+import { useCopy } from "@/lib/useCopy";
 
 /** Whole-sheet total by default; selection totals while text is selected. */
 export function SelectionFooter({ summary, selected }: { summary: SelectionSummary; selected: boolean }) {
