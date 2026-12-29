@@ -61,11 +61,3 @@ export function FilterChips({ filters, onRemove }: { filters: Record<string, str
     </div>
   );
 }
-
-export function SearchIcon() {
-  return (
-    <svg className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-faint" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-      <circle cx="7" cy="7" r="5" /><path d="M11 11L14 14" />
-    </svg>
-  );
-}

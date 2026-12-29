@@ -5,7 +5,7 @@ use std::process::Command as StdCommand;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use sysinfo::System;
 use tauri::menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder};
-use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::{Emitter, EventTarget, Manager, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_dialog::DialogExt;
 
 mod open_with;
@@ -497,7 +497,15 @@ pub fn run() {
                 .separator();
             let app_menu = app_menu.quit_with_text("Quit Typa").build()?;
 
-            let file_menu = SubmenuBuilder::new(app, "File").item(&new_window).build()?;
+            let save = MenuItemBuilder::new("Save")
+                .id("save")
+                .accelerator("CmdOrCtrl+S")
+                .build(app)?;
+            let file_menu = SubmenuBuilder::new(app, "File")
+                .item(&new_window)
+                .separator()
+                .item(&save)
+                .build()?;
 
             // Native edit actions route clipboard shortcuts to the focused webview on macOS.
             let edit_menu = SubmenuBuilder::new(app, "Edit")
@@ -528,6 +536,14 @@ pub fn run() {
                     }
                 } else if event.id() == new_window.id() {
                     open_new_window(app);
+                } else if event.id() == save.id() {
+                    let windows = app.webview_windows();
+                    if let Some(window) = windows.values().find(|w| w.is_focused().unwrap_or(false)) {
+                        let target = EventTarget::webview_window(window.label());
+                        if let Err(error) = app.emit_to(target, "save-active-tab", ()) {
+                            eprintln!("failed to request save: {error}");
+                        }
+                    }
                 }
             });
 

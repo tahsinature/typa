@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import MonacoEditor, { type Monaco } from "@monaco-editor/react";
 import type { editor } from "monaco-editor";
-import { WorkspaceInfo } from "@/components/WorkspaceInfo";
+import { TransformerSwitcher } from "@/components/TransformerSwitcher";
 import { useTabId } from "@/lib/tab-context";
 import { TypaEngine } from "@typa/engine";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useEngineStore } from "@/stores/engineStore";
 import { defineMonacoThemes, sharedEditorOptions } from "@/lib/monaco";
 import { CALC_LANGUAGE_ID, registerCalcLanguage, setCompletionSource } from "./calcLanguage";
+import { CalculatorHelp } from "./CalculatorHelp";
 import { ResultsOverlay } from "./ResultsOverlay";
 import { SelectionFooter } from "./SelectionFooter";
 import { buildRows } from "./calculation-rows";
@@ -65,36 +66,38 @@ export function CalculatorSheet({ input, onInputChange, theme }: CalculatorSheet
   }, []);
 
   return (
-    <div className="flex flex-col h-full">
-      <WorkspaceInfo
-        tabId={tabId}
-        transformer="Calculator"
-        description="Evaluate expressions and conversions with results alongside your notes."
-        inputPanel={view === "sheet" ? "Sheet" : "Sheet (hidden)"}
-        outputPanel={{ sheet: "Inline results", table: "Table", image: "Image" }[view]}
-      />
-      <CalculatorViewTabs view={view} onChange={setView} selectionCount={selectedLines.length} />
-      {view === "table" && <div className="flex-1 min-h-0"><CalculatorTableView rows={rows} /></div>}
-      {view === "image" && <div className="flex-1 min-h-0"><CalculatorImageView rows={rows} summary={summary} theme={theme} /></div>}
-      {/* The editor stays mounted so its undo history, scroll position and selection survive view switches. */}
-      <div className={view === "sheet" ? "relative flex-1 min-h-0" : "hidden"}>
-        <MonacoEditor
-          value={input}
-          language={CALC_LANGUAGE_ID}
-          theme={theme === "dark" ? "typa-dark" : "typa-light"}
-          beforeMount={handleBeforeMount}
-          onMount={handleMount}
-          onChange={(v) => onInputChange(v ?? "")}
-          options={{ ...sharedEditorOptions, fontSize, lineHeight }}
+    <CalculatorHelp editor={editorInstance} showSheet={() => setView("sheet")}>
+      <div className="flex flex-col h-full">
+        <TransformerSwitcher
+          tabId={tabId}
+          transformId="calculator"
+          description="Evaluate expressions and conversions with results alongside your notes."
+          inputPanel={view === "sheet" ? "Sheet" : "Sheet (hidden)"}
+          outputPanel={{ sheet: "Inline results", table: "Table", image: "Image" }[view]}
         />
-        {editorInstance && (
-          <div className="absolute inset-0 pointer-events-none" style={{ fontSize, fontFamily: sharedEditorOptions.fontFamily }}>
-            <ResultsOverlay editor={editorInstance} results={results} lineHeight={lineHeight} />
-          </div>
-        )}
+        <CalculatorViewTabs view={view} onChange={setView} selectionCount={selectedLines.length} />
+        {view === "table" && <div className="flex-1 min-h-0"><CalculatorTableView rows={rows} /></div>}
+        {view === "image" && <div className="flex-1 min-h-0"><CalculatorImageView rows={rows} summary={summary} theme={theme} /></div>}
+        {/* The editor stays mounted so its undo history, scroll position and selection survive view switches. */}
+        <div className={view === "sheet" ? "relative flex-1 min-h-0" : "hidden"}>
+          <MonacoEditor
+            value={input}
+            language={CALC_LANGUAGE_ID}
+            theme={theme === "dark" ? "typa-dark" : "typa-light"}
+            beforeMount={handleBeforeMount}
+            onMount={handleMount}
+            onChange={(v) => onInputChange(v ?? "")}
+            options={{ ...sharedEditorOptions, fontSize, lineHeight }}
+          />
+          {editorInstance && (
+            <div className="absolute inset-0 pointer-events-none" style={{ fontSize, fontFamily: sharedEditorOptions.fontFamily }}>
+              <ResultsOverlay editor={editorInstance} results={results} lineHeight={lineHeight} />
+            </div>
+          )}
+        </div>
+        {view !== "image" && <SelectionFooter summary={summary} selected={selectedLines.length > 0} />}
       </div>
-      {view !== "image" && <SelectionFooter summary={summary} selected={selectedLines.length > 0} />}
-    </div>
+    </CalculatorHelp>
   );
 }
 

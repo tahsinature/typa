@@ -3,7 +3,8 @@ import { Allotment } from "allotment";
 import { getTransform, getTransformEmptyState, CATEGORY_META } from "@typa/engine";
 import { useTabStore } from "@/stores/tabStore";
 import { useEngineStore } from "@/stores/engineStore";
-import { WorkspaceInfo } from "@/components/WorkspaceInfo";
+import { LayoutToggle } from "./LayoutToggle";
+import { TransformerSwitcher } from "@/components/TransformerSwitcher";
 import { TransformEmptyOutput } from "@/components/TransformEmptyOutput";
 import { CalculatorSheet } from "@/components/calculator/CalculatorSheet";
 import { useSettingsStore } from "@/stores/settingsStore";
@@ -385,9 +386,9 @@ export function DualPane({ tabId }: { tabId: string }) {
       <PaneHeader>
         <PaneLabel accentColor={accentColor}>Output</PaneLabel>
         <ToolbarGroup>
-          <WorkspaceInfo
+          <TransformerSwitcher
             tabId={tabId}
-            transformer={transform?.name ?? "Unknown transformer"}
+            transformId={selectedTransformId}
             description={transform?.description}
             inputPanel={activeInputView ? `${activeInputView.name}${inputCount > 1 ? ` × ${inputCount}` : ""}` : "None"}
             outputPanel={activeOutputView?.name ?? "None"}
@@ -442,9 +443,12 @@ export function DualPane({ tabId }: { tabId: string }) {
   }
 
   return (
-    <Allotment key={layout} vertical={layout === "vertical"}>
-      <Allotment.Pane>{renderInputPane()}</Allotment.Pane>
-      <Allotment.Pane>{renderOutputPane()}</Allotment.Pane>
-    </Allotment>
+    <>
+      {!outputFullscreen && <LayoutToggle tabId={tabId} />}
+      <Allotment key={layout} vertical={layout === "vertical"}>
+        <Allotment.Pane>{renderInputPane()}</Allotment.Pane>
+        <Allotment.Pane>{renderOutputPane()}</Allotment.Pane>
+      </Allotment>
+    </>
   );
 }

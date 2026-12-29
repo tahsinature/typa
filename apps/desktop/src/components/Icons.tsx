@@ -27,15 +27,6 @@ export function PlusIcon() {
   );
 }
 
-export function FileIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 16 16" className="shrink-0" fill="none">
-      <path d="M4.5 2.5h5l3 3v7.5a1 1 0 01-1 1h-7a1 1 0 01-1-1v-9.5a1 1 0 011-1z" stroke="var(--cl-accent)" strokeWidth="1.2" opacity="0.7" />
-      <path d="M9.5 2.5v3h3" stroke="var(--cl-accent)" strokeWidth="1.2" opacity="0.7" />
-    </svg>
-  );
-}
-
 export function ChevronIcon({ className }: { className?: string }) {
   return (
     <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor" className={className}>
@@ -210,6 +201,24 @@ export function DeleteIcon() {
   return (
     <svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor">
       <path d="M6 5.293l2.646-2.647.708.708L6.707 6l2.647 2.646-.708.708L6 6.707 3.354 9.354l-.708-.708L5.293 6 2.646 3.354l.708-.708L6 5.293z" />
+    </svg>
+  );
+}
+
+export function SearchIcon() {
+  return (
+    <svg className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-faint" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+      <circle cx="7" cy="7" r="5" /><path d="M11 11L14 14" />
+    </svg>
+  );
+}
+
+export function TransformerIcon({ color, iconPath, className }: { color: string; iconPath: string; className?: string }) {
+  return (
+    <svg className={className} width="16" height="16" viewBox="0 0 24 24" fill="none"
+      stroke={`color-mix(in srgb, ${color} 70%, var(--text))`} strokeWidth="1.8"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={iconPath} />
     </svg>
   );
 }

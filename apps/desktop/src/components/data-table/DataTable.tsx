@@ -17,7 +17,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { ColumnsPopover, FilterChips, SearchIcon } from "./TableControls";
+import { SearchIcon } from "../Icons";
+import { ColumnsPopover, FilterChips } from "./TableControls";
 import { CopyMenu } from "./CopyMenu";
 import { RowActionsMenu, type RowActionsConfig } from "./RowActionsMenu";
 import { formatCell, parseQuery, type TableData } from "./table-data";

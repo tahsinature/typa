@@ -30,6 +30,10 @@ const FUNCTION_SIGNATURES: Record<string, string> = {
   fromunix: 'fromunix(seconds)',
 };
 
+export function functionSignature(name: string): string {
+  return FUNCTION_SIGNATURES[name] ?? `${name}(x)`;
+}
+
 function staticItems(): CompletionItem[] {
   const seen = new Set<string>();
   const items: CompletionItem[] = [];
@@ -42,7 +46,7 @@ function staticItems(): CompletionItem[] {
     if (/^[\w°µΩÅ/]+$/u.test(unit.symbol)) push({ label: unit.symbol, kind: 'unit', detail: unit.label, filterText: `${unit.symbol} ${unit.label}` });
   }
   for (const name of Object.keys(FUNCTIONS)) {
-    push({ label: name, kind: 'function', detail: FUNCTION_SIGNATURES[name] ?? `${name}(x)`, insertText: `${name}(` });
+    push({ label: name, kind: 'function', detail: functionSignature(name), insertText: `${name}(` });
   }
   for (const name of Object.keys(CONSTANTS)) push({ label: name, kind: 'constant', detail: String(CONSTANTS[name].toFixed(6)) });
   for (const [label, detail] of KEYWORDS) push({ label, kind: 'keyword', detail });

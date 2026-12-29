@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { CATEGORY_META, getTransform } from '@typa/engine';
+import { getTransformerMeta } from '@/lib/transformer-meta';
 import type { SavedDocument } from '@/stores/documentStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useTabStore } from '@/stores/tabStore';
-import { DragHandleIcon } from './Icons';
+import { DragHandleIcon, TransformerIcon } from './Icons';
 
 function timeAgo(ts: number): string {
   const diff = Date.now() - ts;
@@ -17,24 +17,6 @@ function timeAgo(ts: number): string {
   const days = Math.floor(hrs / 24);
   if (days < 7) return `${days}d ago`;
   return new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-}
-
-function getDocMeta(doc: SavedDocument) {
-  const transformId = doc.selectedTransformId ?? 'calculator';
-  const transform = transformId !== 'calculator' ? getTransform(transformId) : null;
-  const category = transform?.category ?? 'Math';
-  const { color, iconPath } = CATEGORY_META[category];
-  if (transformId === 'calculator') {
-    return {
-      transformName: 'Calculator',
-      color: '#bd96ed',
-      iconPath: 'M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM4 9h16M8 13h.2M12 13h.2M16 13h.2M8 17h.2M12 17h.2M16 17h.2',
-    };
-  }
-  if (transformId === 'timestamp-to-date' || transformId === 'date-to-timestamp') {
-    return { transformName: transform?.name ?? transformId, color: '#58c7a8', iconPath: 'M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20M12 6v6l4 2' };
-  }
-  return { transformName: transform?.name ?? transformId, color, iconPath };
 }
 
 interface FileBarItemProps {
@@ -66,7 +48,7 @@ export function SortableFileBarItem({ doc, isActive, onOpen, onRename, onDelete 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [name, setName] = useState(doc.name);
   const compact = useSettingsStore((s) => s.sidebarView === 'compact');
-  const { transformName, color, iconPath } = getDocMeta(doc);
+  const { transformName, color, iconPath } = getTransformerMeta(doc.selectedTransformId ?? 'calculator');
   const updated = timeAgo(doc.updatedAt);
   const openTab = useTabStore((s) => s.tabs.find((t) => t.id === doc.id));
   const isModified = openTab && (
@@ -115,11 +97,7 @@ export function SortableFileBarItem({ doc, isActive, onOpen, onRename, onDelete 
     >
       <span className="relative grid size-4 shrink-0 place-items-center cursor-grab active:cursor-grabbing"
         title="Drag to reorder" {...listeners}>
-        <svg className="peer hover:opacity-0" width="16" height="16" viewBox="0 0 24 24" fill="none"
-          stroke={`color-mix(in srgb, ${color} 70%, var(--text))`} strokeWidth="1.8"
-          strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <path d={iconPath} />
-        </svg>
+        <TransformerIcon color={color} iconPath={iconPath} className="peer hover:opacity-0" />
         <span className="pointer-events-none absolute hidden peer-hover:block text-text-secondary">
           <DragHandleIcon />
         </span>

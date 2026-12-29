@@ -579,8 +579,13 @@ export function CommandPalette() {
         setOpen(true);
       }
     };
+    const show = () => setOpen(true);
+    window.addEventListener("open-transformer-picker", show);
     window.addEventListener("keydown", handleKeyDown, true);
-    return () => window.removeEventListener("keydown", handleKeyDown, true);
+    return () => {
+      window.removeEventListener("open-transformer-picker", show);
+      window.removeEventListener("keydown", handleKeyDown, true);
+    };
   }, []);
 
   const handleSelect = useCallback(

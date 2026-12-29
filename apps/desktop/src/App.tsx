@@ -1,3 +1,5 @@
+import { isTauri } from '@tauri-apps/api/core';
+import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { openPreferences } from '@/lib/preferences';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useTabStore } from '@/stores/tabStore';
@@ -11,11 +13,16 @@ import { CommandPalette } from '@/components/CommandPalette';
 import { ShortcutsSheet } from '@/components/ShortcutsSheet';
 import { TooltipProvider } from '@/components/ui/tooltip';
 
+function saveActiveTab() {
+  const { tabs, activeTabId } = useTabStore.getState();
+  const tab = tabs.find((tab) => tab.id === activeTabId);
+  if (tab) void useDocumentStore.getState().save(tab);
+}
+
 export function App() {
   const tabs = useTabStore((s) => s.tabs);
   const activeTabId = useTabStore((s) => s.activeTabId);
   const sidebarOpen = useSettingsStore((s) => s.sidebarOpen);
-  const saveDocument = useDocumentStore((s) => s.save);
   const loadDocuments = useDocumentStore((s) => s.loadAll);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const closeShortcuts = useCallback(() => setShortcutsOpen(false), []);
@@ -38,15 +45,19 @@ export function App() {
   }, [loadDocuments]);
 
   useEffect(() => {
+    if (!isTauri()) return;
+    const listener = getCurrentWebviewWindow().listen('save-active-tab', saveActiveTab);
+    return () => { void listener.then((unlisten) => unlisten()); };
+  }, []);
+
+  useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
 
       if (mod && !e.shiftKey && e.key === 's') {
         e.preventDefault();
-        const tab = useTabStore
-          .getState()
-          .tabs.find((t) => t.id === activeTabId);
-        if (tab) saveDocument(tab);
+        // Desktop uses the native File menu accelerator.
+        if (!isTauri()) saveActiveTab();
       }
 
       // Tabs: ⌘T new, ⌘W close, ⌘1-9 switch
@@ -91,12 +102,6 @@ export function App() {
         useSettingsStore.getState().toggleSidebar();
       }
 
-      // Layout: ⌘L toggle
-      if (mod && !e.shiftKey && (e.key === 'l' || e.key === 'L')) {
-        e.preventDefault();
-        useSettingsStore.getState().toggleLayout();
-      }
-
       // Fullscreen: ⌘⇧⏎ toggle
       if (mod && e.shiftKey && e.key === 'Enter') {
         e.preventDefault();
@@ -126,7 +131,7 @@ export function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeTabId, saveDocument]);
+  }, []);
 
   useEffect(() => {
     const prevent = (e: DragEvent) => {

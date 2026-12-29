@@ -24,3 +24,5 @@ export {
   getCategories,
 } from './transforms';
 export { calculatorLabels } from './calc/document';
+export { calculatorHelp, appendCalculatorExample } from './calc/help';
+export type { HelpSection, HelpTopic } from './calc/help';
