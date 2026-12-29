@@ -12,11 +12,16 @@ export interface Token {
   end: number;
 }
 
-const OPERATORS = ['**', '+=', '-=', '*=', '/=', '+', '-', '−', '*', '×', '·', '/', '÷', '^', '%', '!', '(', ')', ',', '='];
+const OPERATORS = ['**', '+=', '-=', '*=', '/=', '+', '-', '−', '*', '×', '·', '/', '÷', '^', '%', '!', '(', ')', ',', ':', '='];
 const NORMALIZED_OPS: Record<string, string> = { '−': '-', '×': '*', '÷': '/', '**': '^' };
 
 const IDENT_START = /[\p{L}_°µμΩÅ′″]/u;
 const IDENT_PART = /[\p{L}\p{N}_°µμΩÅ′″²³]/u;
+
+export function lineNumber(text: string): number | undefined {
+  const match = text.match(/^(?:line|@)(\d+)$/i);
+  return match ? Number(match[1]) : undefined;
+}
 
 function isDigit(ch: string | undefined): boolean {
   return ch !== undefined && ch >= '0' && ch <= '9';
@@ -47,6 +52,13 @@ export function tokenize(input: string): Token[] {
     if (symbol) {
       i += symbol.length;
       tokens.push({ type: 'currency', text: symbol, start, end: i });
+      continue;
+    }
+
+    if (ch === '@' && isDigit(input[i + 1])) {
+      i++;
+      while (isDigit(input[i])) i++;
+      tokens.push({ type: 'ident', text: input.slice(start, i), start, end: i });
       continue;
     }
 

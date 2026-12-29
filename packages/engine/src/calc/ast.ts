@@ -8,6 +8,8 @@ export type ConversionTarget =
   | { kind: 'percent' }
   | { kind: 'unix' };
 
+export type CallArgument = Node | { type: 'lineRange'; start: number; end: number };
+
 export type Node =
   | { type: 'number'; value: number }
   | { type: 'name'; name: string }
@@ -22,6 +24,6 @@ export type Node =
   | { type: 'percentWhat'; relation: PercentRelation; percent: Node; result: Node }
   /** "50 as a % of 100": finds the percentage. */
   | { type: 'asPercent'; relation: PercentRelation; part: Node; base: Node }
-  | { type: 'call'; name: string; args: Node[] }
+  | { type: 'call'; name: string; args: CallArgument[] }
   | { type: 'convert'; expr: Node; target: ConversionTarget }
   | { type: 'assign'; name: string; op: '=' | '+' | '-' | '*' | '/'; expr: Node };

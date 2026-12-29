@@ -56,6 +56,16 @@ export class TypaEngine {
     return completionItems(this.calculator.currencies.codes(), this.calculator.variableNames());
   }
 
+  getLineCompletions(beforeLine: number): CompletionItem[] {
+    const items: CompletionItem[] = [];
+    for (const { line, item, result } of this.lastOutcomes) {
+      if (line >= beforeLine) break;
+      if (result === null) continue;
+      items.push({ label: `@${line}`, kind: 'variable', detail: item ? `${item}  ${result}` : result });
+    }
+    return items;
+  }
+
   /** Word lists for syntax highlighting. */
   getVocabulary(): CalculatorVocabulary {
     return calculatorVocabulary(this.calculator.currencies.codes());

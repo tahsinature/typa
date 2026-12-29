@@ -1,13 +1,13 @@
 import type { Monaco } from "@monaco-editor/react";
 import type { editor, languages, Position } from "monaco-editor";
-import type { CalculatorVocabulary, CompletionItem, CompletionKind } from "@typa/engine";
+import type { CalculatorVocabulary, TypaEngine, CompletionKind } from "@typa/engine";
 
 export const CALC_LANGUAGE_ID = "typa-calc";
 
 /** Completion sources per editor model, so each sheet suggests its own variables. */
-const completionSources = new Map<string, () => CompletionItem[]>();
+const completionSources = new Map<string, () => TypaEngine>();
 
-export function setCompletionSource(modelUri: string, source: () => CompletionItem[]) {
+export function setCompletionSource(modelUri: string, source: () => TypaEngine) {
   completionSources.set(modelUri, source);
   return () => {
     completionSources.delete(modelUri);
@@ -26,13 +26,20 @@ export function registerCalcLanguage(monaco: Monaco, vocabulary: CalculatorVocab
       autoClosingPairs: [{ open: "(", close: ")" }, { open: '"', close: '"' }],
     });
     monaco.languages.registerCompletionItemProvider(CALC_LANGUAGE_ID, {
+      triggerCharacters: ["@"],
       provideCompletionItems: (model: editor.ITextModel, position: Position) => {
         const source = completionSources.get(model.uri.toString());
         if (!source) return { suggestions: [] };
+        const engine = source();
+        const prefix = model.getLineContent(position.lineNumber).slice(0, position.column - 1);
+        const reference = prefix.match(/@\d*$/);
+        const items = reference ? engine.getLineCompletions(position.lineNumber) : engine.getCompletions();
         const word = model.getWordUntilPosition(position);
-        const range = new monaco.Range(position.lineNumber, word.startColumn, position.lineNumber, word.endColumn);
+        const start = reference ? position.column - reference[0].length : word.startColumn;
+        const range = new monaco.Range(position.lineNumber, start, position.lineNumber, position.column);
         return {
-          suggestions: source().map((item) => ({
+          suggestions: items.map((item) => ({
+            sortText: reference ? item.label.slice(1).padStart(10, "0") : undefined,
             label: { label: item.label, description: item.detail },
             kind: completionKind(monaco, item.kind),
             insertText: item.insertText ?? item.label,
@@ -78,6 +85,8 @@ function calcTokens(vocabulary: CalculatorVocabulary): languages.IMonarchLanguag
         [/#.*$/, "calc.heading"],
         [/\/\/.*$/, "comment"],
         [/"[^"]*"/, "string"],
+        [/(?:@|[Ll][Ii][Nn][Ee])\d+\b/, "calc.variable"],
+        [/:/, "operator"],
         [/[A-Za-z][\w ]*:(?=\s)/, "calc.label"],
         [/[A-Za-z_]\w*(?=\s*[+\-*/]?=(?!=))/, "calc.variable"],
         [/0x[0-9a-fA-F]+|0b[01]+|0o[0-7]+/, "number"],

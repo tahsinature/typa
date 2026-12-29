@@ -8,6 +8,7 @@ import {
 
 export interface EvalScope {
   variables: Map<string, Value>;
+  resolveRange(start: number, end: number): Value[];
   /** Document-level names: prev, sum, line3, today… Returns undefined when unknown. */
   resolveName(name: string): Value | undefined;
   /** Unit or currency spelled on its own, e.g. "km" in "100 / km". */
@@ -33,7 +34,12 @@ class Evaluator {
       case 'percentOf': return this.percentOf(node.relation, this.eval(node.percent), this.eval(node.base));
       case 'percentWhat': return this.percentWhat(node.relation, this.eval(node.percent), this.eval(node.result));
       case 'asPercent': return this.asPercent(node.relation, this.eval(node.part), this.eval(node.base));
-      case 'call': return this.call(node.name, node.args.map((a) => this.eval(a)));
+      case 'call': {
+        const values = node.args.flatMap((arg) => arg.type === 'lineRange'
+          ? this.scope.resolveRange(arg.start, arg.end)
+          : [this.eval(arg)]);
+        return this.call(node.name, values);
+      }
       case 'convert': return this.convert(this.eval(node.expr), node.target);
       case 'assign': return this.assign(node.name, node.op, this.eval(node.expr));
     }

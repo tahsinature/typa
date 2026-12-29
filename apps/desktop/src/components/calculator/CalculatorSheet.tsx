@@ -56,7 +56,7 @@ export function CalculatorSheet({ input, onInputChange, theme }: CalculatorSheet
   const handleMount = useCallback((ed: editor.IStandaloneCodeEditor) => {
     setEditorInstance(ed);
     const model = ed.getModel();
-    const removeSource = model ? setCompletionSource(model.uri.toString(), () => engineRef.current.getCompletions()) : undefined;
+    const removeSource = model ? setCompletionSource(model.uri.toString(), () => engineRef.current) : undefined;
     const selectionListener = ed.onDidChangeCursorSelection(() => setSelectedLines(selectedLineNumbers(ed)));
     ed.onDidDispose(() => {
       removeSource?.();

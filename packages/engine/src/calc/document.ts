@@ -2,6 +2,7 @@ import { CurrencyTable } from './currencies';
 import { evaluate, type EvalScope } from './evaluator';
 import { CONSTANTS, FUNCTIONS } from './functions';
 import { formatValue } from './format';
+import { lineNumber } from './lexer';
 import { isKeyword, parse, type ParseContext } from './parser';
 import { resolveUnit, findUnit } from './units';
 import {
@@ -41,6 +42,20 @@ function lineParts(raw: string): { item: string; expression: string } | null {
 /** Removes everything that isn't part of the expression: labels, "quoted notes" and // comments. */
 export function expressionOf(raw: string): string | null {
   return lineParts(raw)?.expression ?? null;
+}
+
+function lineRange(previous: LineOutcome[], start: number, end: number): Value[] {
+  if (start < 1 || end < start) throw new CalcError('Use ascending line numbers starting at 1');
+  if (end > previous.length) throw new CalcError('Ranges can only reference earlier lines');
+
+  const values: Value[] = [];
+  for (let line = start; line <= end; line++) {
+    const outcome = previous[line - 1];
+    if (outcome.error) throw new CalcError(`Line ${line} has an error`);
+    if (outcome.value) values.push(outcome.value);
+  }
+  if (!values.length) throw new CalcError('No results in this range');
+  return values;
 }
 
 export class Calculator {
@@ -127,7 +142,7 @@ export class Calculator {
   private isKnownWord(word: string): boolean {
     const lower = word.toLowerCase();
     return isKeyword(word) || this.variables.has(word) || lower in CONSTANTS || lower in FUNCTIONS
-      || this.findUnit(word) !== undefined || DOCUMENT_NAMES.has(lower) || /^line\d+$/.test(lower)
+      || this.findUnit(word) !== undefined || DOCUMENT_NAMES.has(lower) || lineNumber(lower) !== undefined
       || ['double', 'triple', 'half', 'quarter', 'third', 'sq', 'square', 'cubic'].includes(lower);
   }
 
@@ -149,6 +164,7 @@ export class Calculator {
   private scopeFor(previous: LineOutcome[], block: LineOutcome[]): EvalScope {
     return {
       variables: this.variables,
+      resolveRange: (start, end) => lineRange(previous, start, end),
       resolveName: (name) => this.documentName(name.toLowerCase(), previous, block),
       resolveUnit: (name) => {
         const term = this.findUnit(name);
@@ -158,6 +174,12 @@ export class Calculator {
   }
 
   private documentName(name: string, previous: LineOutcome[], block: LineOutcome[]): Value | undefined {
+    const lineRef = lineNumber(name);
+    if (lineRef !== undefined) {
+      const outcome = previous[lineRef - 1];
+      if (!outcome?.value) throw new CalcError(`Line ${lineRef} has no result`);
+      return outcome.value;
+    }
     const blockValues = block.map((o) => o.value).filter((v): v is Value => v !== null);
     switch (name) {
       case 'prev': {
@@ -177,12 +199,6 @@ export class Calculator {
       case 'today': return date(this.midnight(), true);
       case 'tomorrow': return date(this.midnight() + DAY_MS, true);
       case 'yesterday': return date(this.midnight() - DAY_MS, true);
-    }
-    const lineRef = name.match(/^line(\d+)$/);
-    if (lineRef) {
-      const outcome = previous[Number(lineRef[1]) - 1];
-      if (!outcome?.value) throw new CalcError(`Line ${lineRef[1]} has no result`);
-      return outcome.value;
     }
     return undefined;
   }

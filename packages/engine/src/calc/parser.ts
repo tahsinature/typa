@@ -1,6 +1,6 @@
-import type { ConversionTarget, Node, PercentRelation } from './ast';
+import type { CallArgument, ConversionTarget, Node, PercentRelation } from './ast';
 import { matchesCurrencySymbol } from './currencies';
-import { tokenize, type Token } from './lexer';
+import { lineNumber, tokenize, type Token } from './lexer';
 import { CalcError, type UnitTerm } from './values';
 import { CURRENCY, LENGTH, powDims, sameDims } from './dimensions';
 
@@ -114,7 +114,7 @@ class Parser {
   parseStatement(): Node {
     const first = this.peek();
     const op = this.peek(1);
-    if (first.type === 'ident' && !isKeyword(first.text) && op.type === 'op' && op.text in ASSIGN_OPS) {
+    if (first.type === 'ident' && !first.text.startsWith('@') && !isKeyword(first.text) && op.type === 'op' && op.text in ASSIGN_OPS) {
       this.pos += 2;
       const expr = this.parseConversion();
       this.expectEnd();
@@ -404,10 +404,20 @@ class Parser {
     return t.type === 'number' || t.type === 'currency' || (t.type === 'ident' && !isKeyword(t.text)) || this.isOp('-', offset);
   }
 
-  private parseArguments(): Node[] {
-    const args: Node[] = [];
+  private parseArgument(): CallArgument {
+    if (!this.isOp(':', 1)) return this.parseConversion();
+
+    const start = lineNumber(this.peek().text);
+    const end = lineNumber(this.peek(2).text);
+    if (start === undefined || end === undefined) throw new CalcError('Expected a line range like @1:@3');
+    this.pos += 3;
+    return { type: 'lineRange', start, end };
+  }
+
+  private parseArguments(): CallArgument[] {
+    const args: CallArgument[] = [];
     if (this.matchOp(')')) return args;
-    do args.push(this.parseConversion());
+    do args.push(this.parseArgument());
     while (this.matchOp(','));
     this.expectOp(')');
     return args;
