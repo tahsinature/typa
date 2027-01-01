@@ -4,6 +4,7 @@ import { NumberToolsCustomize } from "./NumberToolsCustomize";
 import { numberToolsResult, getTransform, getTransformEmptyState, CATEGORY_META } from "@typa/engine";
 import { useTabStore } from "@/stores/tabStore";
 import { useEngineStore } from "@/stores/engineStore";
+import { ViewSwitcher } from "./view-switcher/ViewSwitcher";
 import { LayoutToggle } from "./LayoutToggle";
 import { TransformerSwitcher } from "@/components/TransformerSwitcher";
 import { TransformEmptyOutput } from "@/components/TransformEmptyOutput";
@@ -186,14 +187,6 @@ function EmptyOutput() {
 
 /* -- View Tab Button -- */
 
-function ViewTab({ label, icon: Icon, active, disabled, errorTooltip, onClick }: { label: string; icon: React.ComponentType; active: boolean; disabled?: boolean; errorTooltip?: string; onClick: () => void }) {
-  return (
-    <IconButton tooltip={disabled && errorTooltip ? errorTooltip : label} active={active} onClick={disabled ? undefined : onClick} className={disabled ? "cursor-not-allowed opacity-40" : undefined}>
-      <Icon />
-    </IconButton>
-  );
-}
-
 /* -- Main Component -- */
 
 export function DualPane({ tabId }: { tabId: string }) {
@@ -326,6 +319,12 @@ export function DualPane({ tabId }: { tabId: string }) {
     );
   }
 
+  const inputSwitcher = activeInputView && availableInputViews.length > 1 && (
+    <ViewSwitcher key={selectedTransformId} tabId={tabId} pane="Input" views={availableInputViews}
+      value={activeInputView.id} onChange={setActiveInputViewId} disabled={outputFullscreen}
+      inputOnly={availableOutputViews.length < 2} />
+  );
+
   /* -- Render input pane content -- */
   const renderInputPane = () => {
     if (!activeInputView) return null;
@@ -338,16 +337,10 @@ export function DualPane({ tabId }: { tabId: string }) {
             const value = inputs[idx] ?? "";
             return (
               <Allotment.Pane key={idx}>
-                <div className="flex flex-col h-full">
+                <div className="flex flex-col h-full" data-view-input="" tabIndex={-1}>
                   <PaneHeader>
                     <PaneLabel>Input {label}</PaneLabel>
-                    {availableInputViews.length > 1 && (
-                      <ToolbarGroup>
-                        {availableInputViews.map((view) => (
-                          <ViewTab key={view.id} label={view.name} icon={view.icon} active={activeInputView.id === view.id} onClick={() => setActiveInputViewId(view.id)} />
-                        ))}
-                      </ToolbarGroup>
-                    )}
+                    {inputSwitcher}
                   </PaneHeader>
                   <div className="flex-1 min-h-0 overflow-hidden">
                     <activeInputView.component input={value} onInputChange={(v) => updateInput(tabId, idx, v)} theme={themeMode} />
@@ -361,15 +354,12 @@ export function DualPane({ tabId }: { tabId: string }) {
     }
 
     return (
-      <div className="flex flex-col h-full">
+      <div className="flex flex-col h-full" data-view-input={inputSwitcher ? "" : undefined} tabIndex={-1}>
         <PaneHeader>
           <PaneLabel>Input</PaneLabel>
           {(availableInputViews.length > 1 || (transform?.tips?.length ?? 0) > 0) && (
             <ToolbarGroup>
-              {availableInputViews.length > 1 &&
-                availableInputViews.map((view) => (
-                  <ViewTab key={view.id} label={view.name} icon={view.icon} active={activeInputView.id === view.id} onClick={() => setActiveInputViewId(view.id)} />
-                ))}
+              {inputSwitcher}
               {transform?.tips && transform.tips.length > 0 && (
                 <InputTips title={transform.name} tips={transform.tips} />
               )}
@@ -407,15 +397,9 @@ export function DualPane({ tabId }: { tabId: string }) {
             <PresetDropdown presets={presets} activeId={activePreset?.id} onSelect={setActivePresetId} />
           )}
           {availableOutputViews.length > 1 && <ToolbarSep />}
-          {availableOutputViews.length > 1 && (
-            <div
-              className="flex items-center gap-0.5 rounded-md px-1 py-0.5 -mx-1 transition-colors duration-150"
-              style={hasError ? { background: "rgba(248, 81, 73, 0.08)" } : undefined}
-            >
-              {availableOutputViews.map((view) => (
-                <ViewTab key={view.id} label={view.name} icon={view.icon} active={activeOutputView?.id === view.id} disabled={hasError} errorTooltip="Output unavailable" onClick={() => setActiveOutputViewId(view.id)} />
-              ))}
-            </div>
+          {activeOutputView && availableOutputViews.length > 1 && (
+            <ViewSwitcher key={selectedTransformId} tabId={tabId} pane="Output" views={availableOutputViews}
+              value={activeOutputView.id} onChange={setActiveOutputViewId} disabled={hasError} />
           )}
         </ToolbarGroup>
       </PaneHeader>

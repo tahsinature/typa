@@ -36,6 +36,14 @@
         "action": "Toggle layout"
       },
       {
+        "keys": "⌘ [",
+        "action": "Previous view"
+      },
+      {
+        "keys": "⌘ ]",
+        "action": "Next view"
+      },
+      {
         "keys": "⌘ ⇧ ⏎",
         "action": "Toggle fullscreen"
       }
