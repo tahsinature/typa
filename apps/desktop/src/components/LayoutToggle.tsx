@@ -28,7 +28,7 @@ export function LayoutToggle({ tabId }: { tabId: string }) {
   if (!active || !toolbar) return null;
   const label = layout === "vertical" ? "Side-by-side" : "Stacked";
   return createPortal(
-    <IconButton onClick={toggle} aria-label={label} tooltip={label} shortcut="⌘L">
+    <IconButton size="toolbar" onClick={toggle} aria-label={label} tooltip={label} shortcut="⌘L">
       {layout === "vertical" ? <LayoutHorizontalIcon /> : <LayoutVerticalIcon />}
     </IconButton>,
     toolbar,

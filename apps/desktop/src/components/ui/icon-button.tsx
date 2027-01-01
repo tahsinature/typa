@@ -4,14 +4,18 @@ import { Tooltip, TooltipTrigger, TooltipContent } from "./tooltip";
 interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   tooltip?: string;
   active?: boolean;
+  size?: "small" | "toolbar";
   variant?: "ghost" | "subtle";
   shortcut?: string;
 }
 
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
-  ({ tooltip, active, variant = "ghost", shortcut, className, children, ...props }, ref) => {
+  ({ tooltip, active, size = "small", variant = "ghost", shortcut, className, children, ...props }, ref) => {
     const base =
-      "flex items-center justify-center w-[24px] h-[24px] rounded-md transition-all duration-150 outline-none cursor-pointer disabled:opacity-30 disabled:cursor-default";
+      "flex items-center justify-center rounded-md transition-colors duration-150 outline-none cursor-pointer disabled:opacity-30 disabled:cursor-default";
+    const dimensions = size === "toolbar"
+      ? "size-7 [&>svg]:size-4 focus-visible:ring-2 focus-visible:ring-accent"
+      : "size-6";
     const variants = {
       ghost: active
         ? "text-accent bg-accent/12"
@@ -22,7 +26,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
     };
 
     const button = (
-      <button ref={ref} className={`${base} ${variants[variant]} ${className ?? ""}`} {...props}>
+      <button ref={ref} className={`${base} ${dimensions} ${variants[variant]} ${className ?? ""}`} {...props}>
         {children}
       </button>
     );

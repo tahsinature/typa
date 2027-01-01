@@ -41,30 +41,27 @@ function SwitcherButton({ transformId, description, inputPanel, outputPanel, pre
           aria-haspopup="dialog"
           aria-keyshortcuts="Meta+K Control+K"
           onClick={() => window.dispatchEvent(new Event("open-transformer-picker"))}
-          className="flex h-7 items-center gap-1.5 rounded-lg bg-bg-elevated/60 px-2 text-xs font-medium text-text hover:bg-bg-hover data-[state=delayed-open]:bg-bg-hover focus-visible:ring-2 focus-visible:ring-accent cursor-pointer transition-colors max-[780px]:px-1.5"
+          className="flex h-7 items-center gap-2 rounded-md px-2 text-xs font-medium text-text-secondary hover:text-text hover:bg-bg-hover/50 focus-visible:ring-2 focus-visible:ring-accent cursor-pointer transition-colors max-[780px]:px-1.5"
         >
           <TransformerIcon color={color} iconPath={iconPath} />
           <span className="truncate max-w-[16vw] max-[780px]:hidden">{transformName}</span>
           <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor"
-            strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="text-text-secondary max-[780px]:hidden" aria-hidden>
+            strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="text-text-muted max-[780px]:hidden" aria-hidden>
             <path d="m2 4 4 4 4-4" />
           </svg>
         </button>
       </TooltipTrigger>
-      <TooltipContent align="end" sideOffset={8} className="w-[284px] !rounded-xl !p-4 !text-xs !shadow-lg">
-        <p className="font-semibold text-sm text-text">{transformName}</p>
-        {description && <p className="mt-1.5 leading-relaxed">{description}</p>}
-        <dl className="my-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 border-y border-border py-3">
-          <dt>Input</dt>
-          <dd className="font-medium text-text">{inputPanel === "None" ? "No separate panel" : inputPanel}</dd>
-          <dt>Output</dt>
-          <dd className="font-medium text-text">{outputPanel === "None" ? "No separate panel" : outputPanel}</dd>
-          {preset && <><dt>Preset</dt><dd className="font-medium text-text">{preset}</dd></>}
-        </dl>
-        <div className="flex items-center justify-between">
-          Switch transformer
-          <kbd className="rounded border border-border px-1.5 py-0.5 font-sans text-[11px]">⌘K</kbd>
+      <TooltipContent side="left" align="start" collisionPadding={8} sideOffset={10} className="max-w-[260px] !rounded-lg !px-3 !py-2 [body:has(#transformer-help-trigger_[aria-expanded=true])_&>p]:hidden">
+        <div className="flex items-center justify-between gap-5">
+          <span className="text-xs font-medium text-text">{transformName}{preset && ` · ${preset}`}</span>
+          <kbd className="font-sans text-text-muted">Switch ⌘K</kbd>
         </div>
+        {description && <p className="mt-1 leading-relaxed">{description}</p>}
+        <p className="mt-1.5 flex flex-wrap items-center gap-x-2">
+          <span>{inputPanel === "None" ? "No separate panel" : inputPanel}</span>
+          <span aria-hidden className="text-text-muted">→</span>
+          <span>{outputPanel === "None" ? "No separate panel" : outputPanel}</span>
+        </p>
       </TooltipContent>
     </Tooltip>
   );

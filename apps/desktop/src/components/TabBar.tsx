@@ -1,9 +1,9 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { openPreferences } from '@/lib/preferences';
 import { useTabStore } from '@/stores/tabStore';
 import { useDocumentStore } from '@/stores/documentStore';
 import { useSettingsStore } from '@/stores/settingsStore';
-import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
+import { IconButton } from './ui/icon-button';
 import { getTransform, CATEGORY_META } from '@typa/engine';
 
 export function TabBar() {
@@ -11,6 +11,9 @@ export function TabBar() {
   const toggleSidebar = useSettingsStore((s) => s.toggleSidebar);
   const theme = useSettingsStore((s) => s.resolvedTheme);
   const toggleTheme = useSettingsStore((s) => s.toggleTheme);
+
+  const sidebarTip = sidebarOpen ? 'Hide sidebar ⌘B' : 'Show sidebar ⌘B';
+  const themeTip = theme === 'dark' ? 'Light theme' : 'Dark theme';
 
   const tabs = useTabStore((s) => s.tabs);
   const activeTabId = useTabStore((s) => s.activeTabId);
@@ -60,9 +63,9 @@ export function TabBar() {
 
       {/* Sidebar toggle */}
       <div className="shrink-0 no-drag mr-1">
-        <Tb onClick={toggleSidebar} tip={sidebarOpen ? 'Hide sidebar ⌘B' : 'Show sidebar ⌘B'}>
+        <IconButton size="toolbar" onClick={toggleSidebar} aria-label={sidebarTip} tooltip={sidebarTip}>
           <SidebarIcon />
-        </Tb>
+        </IconButton>
       </div>
 
       {/* Tab strip */}
@@ -215,53 +218,20 @@ export function TabBar() {
       </div>
 
       {/* Toolbar */}
-      <div className="flex items-center gap-0.5 px-2.5 shrink-0 no-drag">
+      <div className="flex items-center gap-2 px-3 shrink-0 no-drag max-[780px]:gap-1.5">
         <span id="transformer-switcher" className="flex items-center empty:hidden" />
         <span id="transformer-help-trigger" className="flex items-center empty:hidden" />
-        <ToolbarSep />
+        <span aria-hidden className="mx-0.5 h-3 w-px bg-text-muted/25" />
 
         <span id="layout-trigger" className="flex items-center empty:hidden" />
-        <Tb onClick={toggleTheme} tip={theme === 'dark' ? 'Light theme' : 'Dark theme'}>
+        <IconButton size="toolbar" onClick={toggleTheme} aria-label={themeTip} tooltip={themeTip}>
           {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
-        </Tb>
+        </IconButton>
 
-        <Tb onClick={openPreferences} tip="Preferences ⌘,">
+        <IconButton size="toolbar" onClick={openPreferences} aria-label="Preferences ⌘," tooltip="Preferences ⌘,">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M4 7h16M4 17h16"/><rect x="8" y="4" width="4" height="6" rx="1" fill="var(--bg-titlebar)"/><rect x="14" y="14" width="4" height="6" rx="1" fill="var(--bg-titlebar)"/></svg>
-        </Tb>
+        </IconButton>
       </div>
-    </div>
-  );
-}
-
-function ToolbarSep() {
-  return <div className="w-px h-3.5 bg-white/[0.06] mx-1" />;
-}
-
-function Tb({ onClick, tip, children }: { onClick: () => void; tip: string; children: React.ReactNode }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          onClick={onClick}
-          className="flex items-center justify-center w-[28px] h-[28px] rounded-lg text-text-faint hover:text-text-muted hover:bg-white/[0.05] transition-all duration-150 cursor-pointer"
-        >
-          {children}
-        </button>
-      </TooltipTrigger>
-      <TooltipContent>{tip}</TooltipContent>
-    </Tooltip>
-  );
-}
-
-function TypaLogo() {
-  return (
-    <div className="flex items-center justify-center w-[28px] h-[28px]" title="Typa">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M7 4C5.5 4 4 5.5 4 7v3c0 1-1 2-2 2 1 0 2 1 2 2v3c0 1.5 1.5 3 3 3" stroke="var(--cl-accent)" strokeWidth="2" />
-        <path d="M17 4c1.5 0 3 1.5 3 3v3c0 1 1 2 2 2-1 0-2 1-2 2v3c0 1.5-1.5 3-3 3" stroke="var(--cl-accent)" strokeWidth="2" />
-        <circle cx="9" cy="12" r="1.25" fill="var(--cl-accent)" />
-        <circle cx="15" cy="12" r="1.25" fill="var(--cl-accent)" />
-      </svg>
     </div>
   );
 }
