@@ -1,6 +1,7 @@
 import { useEffect, useCallback, useState, useMemo } from "react";
 import { Allotment } from "allotment";
-import { getTransform, getTransformEmptyState, CATEGORY_META } from "@typa/engine";
+import { NumberToolsCustomize } from "./NumberToolsCustomize";
+import { numberToolsResult, getTransform, getTransformEmptyState, CATEGORY_META } from "@typa/engine";
 import { useTabStore } from "@/stores/tabStore";
 import { useEngineStore } from "@/stores/engineStore";
 import { LayoutToggle } from "./LayoutToggle";
@@ -226,6 +227,8 @@ export function DualPane({ tabId }: { tabId: string }) {
   const outputData = tab?.outputData;
   const selectedTransformId = tab?.selectedTransformId ?? "calculator";
 
+  const calculatorRates = useEngineStore(s => selectedTransformId === "calculator" ? s.snapshot?.rates : undefined);
+  const numberSettings = useSettingsStore((s) => selectedTransformId === "number-tools" ? s.numberTools : undefined);
   const transform = selectedTransformId !== "calculator" ? getTransform(selectedTransformId) : undefined;
   const inputCount = transform?.inputs ?? 1;
   const category = transform?.category ?? "Math";
@@ -284,7 +287,7 @@ export function DualPane({ tabId }: { tabId: string }) {
         }
         try {
           const args = t.presets && presetId ? [...texts, presetId] : texts;
-          const result = await t.fn(...args);
+          const result = numberSettings ? numberToolsResult(texts[0], numberSettings, tab?.amountChoice) : await t.fn(...args);
           if (typeof result === "string") {
             updateOutput(tabId, result);
           } else {
@@ -297,7 +300,7 @@ export function DualPane({ tabId }: { tabId: string }) {
       }
       updateExecTime(tabId, performance.now() - start);
     },
-    [tabId, updateOutput, updateExecTime],
+    [tabId, updateOutput, updateExecTime, numberSettings, tab?.amountChoice],
   );
 
   useEffect(() => {
@@ -309,7 +312,7 @@ export function DualPane({ tabId }: { tabId: string }) {
       runTransform(selectedTransformId, activePreset?.id ?? null, ...inputs.slice(0, inputCount));
     }, delay);
     return () => clearTimeout(handle);
-  }, [inputs, inputCount, selectedTransformId, activePreset?.id, runTransform]);
+  }, [inputs, inputCount, selectedTransformId, activePreset?.id, runTransform, calculatorRates]);
 
   const themeMode: "dark" | "light" = resolvedTheme === "dark" ? "dark" : "light";
   const hasInputPane = availableInputViews.length > 0;
@@ -398,6 +401,7 @@ export function DualPane({ tabId }: { tabId: string }) {
           <IconButton tooltip={outputFullscreen ? "Exit fullscreen ⌘⇧⏎" : "Fullscreen ⌘⇧⏎"} active={outputFullscreen} onClick={() => setOutputFullscreen((f) => !f)}>
             {outputFullscreen ? <ExitFullscreenIcon /> : <FullscreenIcon />}
           </IconButton>
+          {numberSettings && <NumberToolsCustomize />}
           {presets.length > 0 && <ToolbarSep />}
           {presets.length > 0 && (
             <PresetDropdown presets={presets} activeId={activePreset?.id} onSelect={setActivePresetId} />

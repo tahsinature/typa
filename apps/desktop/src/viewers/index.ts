@@ -14,6 +14,7 @@ import "./image-highlight";
 import "./image-details";
 import "./mermaid";
 import "./counter";
+import "./number-tools";
 import "./ratio-workspace";
 import "./text-finder";
 import "./code-image";

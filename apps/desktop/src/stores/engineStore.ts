@@ -1,26 +1,34 @@
 import { create } from 'zustand';
 import { TypaEngine } from '@typa/engine';
-import { fetchCurrencyRates } from '@/lib/currency';
+import { fetchCurrencyRates, ratesExpireAt, type RateSnapshot } from '@/lib/currency';
 
 interface EngineStore {
   engine: TypaEngine;
-  /** Latest exchange rates (USD base), or null until they load. */
-  currencyRates: Record<string, number> | null;
-  loadCurrencyRates: () => Promise<void>;
+  snapshot: RateSnapshot | null;
+  status: 'loading' | 'ready' | 'cached' | 'failed';
+  loadCurrencyRates: (force?: boolean) => Promise<void>;
 }
+
+let refreshTimer: ReturnType<typeof setTimeout>;
 
 export const useEngineStore = create<EngineStore>((set, get) => ({
   engine: new TypaEngine(),
-  currencyRates: null,
+  snapshot: null,
+  status: 'ready',
+  loadCurrencyRates: async (force = false) => {
+    if (get().status === 'loading') return;
+    clearTimeout(refreshTimer);
+    set({ status: 'loading' });
+    const result = await fetchCurrencyRates(force);
+    const snapshot = result.snapshot ?? get().snapshot;
+    if (snapshot) get().engine.setCurrencyRates(snapshot.rates);
+    set({ snapshot, status: result.status });
 
-  loadCurrencyRates: async () => {
-    const rates = await fetchCurrencyRates();
-    if (Object.keys(rates).length > 0) {
-      get().engine.setCurrencyRates(rates);
-      set({ currencyRates: rates });
-    }
+    // Avoid retry loops when a provider returns an already expired snapshot.
+    const retry = 15 * 60 * 1000;
+    const delay = snapshot && result.status !== 'failed' ? ratesExpireAt(snapshot) - Date.now() : retry;
+    refreshTimer = setTimeout(() => get().loadCurrencyRates(), Math.max(retry, delay));
   },
 }));
 
-// Load currency rates on startup
-useEngineStore.getState().loadCurrencyRates();
+void useEngineStore.getState().loadCurrencyRates();

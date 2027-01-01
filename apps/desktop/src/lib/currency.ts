@@ -1,46 +1,61 @@
+import { validUsdRates, type Rates } from '@typa/engine';
+
 const API_URL = 'https://open.er-api.com/v6/latest/USD';
 const CACHE_KEY = 'typa:currency-rates';
-const CACHE_TTL = 4 * 60 * 60 * 1000; // 4 hours
+const CACHE_TTL = 4 * 60 * 60 * 1000;
 
-interface CachedRates {
-  rates: Record<string, number>;
+export interface RateSnapshot {
+  rates: Rates;
   timestamp: number;
+  published?: number;
+  nextUpdate?: number;
 }
 
-export async function fetchCurrencyRates(): Promise<Record<string, number>> {
-  const cached = getCachedRates();
-  if (cached) return cached;
+export function ratesExpireAt(snapshot: RateSnapshot) {
+  return Math.min(snapshot.timestamp + CACHE_TTL, snapshot.nextUpdate ?? Infinity);
+}
 
+function readCache(): RateSnapshot | null {
   try {
-    const res = await fetch(API_URL);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-
-    if (data.rates && typeof data.rates === 'object') {
-      const rates = data.rates as Record<string, number>;
-      localStorage.setItem(
-        CACHE_KEY,
-        JSON.stringify({ rates, timestamp: Date.now() }),
-      );
-      return rates;
-    }
-    throw new Error('Invalid API response');
+    const cached = JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null');
+    if (!Number.isFinite(cached?.timestamp)) return null;
+    const rates = validUsdRates(cached.rates);
+    return Object.keys(rates).length > 1 ? { ...cached, rates } : null;
   } catch {
-    // Fall back to expired cache if fetch fails
-    const expired = getCachedRates(true);
-    if (expired) return expired;
-    return {};
+    return null;
   }
 }
 
-function getCachedRates(ignoreExpiry = false): Record<string, number> | null {
+function milliseconds(seconds: unknown) {
+  return typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : undefined;
+}
+
+export async function fetchCurrencyRates(force = false) {
+  const cached = readCache();
+  if (!force && cached && Date.now() < ratesExpireAt(cached)) {
+    return { snapshot: cached, status: 'cached' as const };
+  }
   try {
-    const raw = localStorage.getItem(CACHE_KEY);
-    if (!raw) return null;
-    const cached: CachedRates = JSON.parse(raw);
-    if (!ignoreExpiry && Date.now() - cached.timestamp > CACHE_TTL) return null;
-    return cached.rates;
+    const response = await fetch(API_URL, { cache: 'no-store', signal: AbortSignal.timeout(12000) });
+    if (!response.ok) throw new Error('Exchange rate request failed');
+    const data = await response.json();
+    const rates = validUsdRates(data.rates);
+    if (data.result !== 'success' || data.base_code !== 'USD' || Object.keys(rates).length < 2) {
+      throw new Error('Invalid USD rate table');
+    }
+    const snapshot = {
+      rates,
+      timestamp: Date.now(),
+      published: milliseconds(data.time_last_update_unix),
+      nextUpdate: milliseconds(data.time_next_update_unix),
+    };
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify(snapshot));
+    } catch {
+      // Rates remain usable in memory if storage is unavailable.
+    }
+    return { snapshot, status: 'ready' as const };
   } catch {
-    return null;
+    return { snapshot: cached, status: 'failed' as const };
   }
 }

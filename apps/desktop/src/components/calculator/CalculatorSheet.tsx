@@ -103,7 +103,7 @@ export function CalculatorSheet({ input, onInputChange, theme }: CalculatorSheet
 
 /** One engine per sheet so selection summaries and variables never mix between tabs. */
 function useSheetEngine() {
-  const rates = useEngineStore((s) => s.currencyRates);
+  const rates = useEngineStore((s) => s.snapshot?.rates);
   return useMemo(() => {
     const engine = new TypaEngine();
     if (rates) engine.setCurrencyRates(rates);

@@ -19,7 +19,7 @@ function highlight(example: string) {
 }
 
 export function CalculatorHelp({ editor, showSheet, children }: Props) {
-  const rates = useEngineStore((s) => s.currencyRates);
+  const rates = useEngineStore((s) => s.snapshot?.rates);
   // Evaluating help must never replace the sheet's variables or selection totals.
   const preview = useMemo(() => {
     const engine = new TypaEngine();

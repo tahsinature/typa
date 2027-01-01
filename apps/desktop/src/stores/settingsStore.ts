@@ -1,3 +1,4 @@
+import { defaultNumberSettings, type NumberSettings, type Currency } from '@typa/engine';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 
@@ -20,6 +21,10 @@ export type PaletteStyle = 'raycast' | 'linear' | 'arc';
 type SidebarView = 'compact' | 'detailed';
 
 interface SettingsStore {
+  favoriteCurrencies: Currency[];
+  setFavoriteCurrencies: (codes: Currency[]) => void;
+  numberTools: NumberSettings;
+  setNumberTools: (options: NumberSettings) => void;
   theme: 'dark' | 'light' | 'system';
   resolvedTheme: 'dark' | 'light';
   layout: 'horizontal' | 'vertical';
@@ -44,6 +49,10 @@ interface SettingsStore {
 export const useSettingsStore = create<SettingsStore>()(
   persist(
     (set, get) => ({
+      favoriteCurrencies: ['USD', 'EUR', 'GBP', 'JPY'],
+      setFavoriteCurrencies: (favoriteCurrencies) => set({ favoriteCurrencies }),
+      numberTools: defaultNumberSettings,
+      setNumberTools: (numberTools) => set({ numberTools }),
       theme: 'system',
       resolvedTheme: getSystemTheme(),
       layout: 'horizontal',
@@ -92,6 +101,8 @@ export const useSettingsStore = create<SettingsStore>()(
       storage: createJSONStorage(() => localStorage),
       // resolvedTheme is derived, not persisted — it's recomputed on rehydrate.
       partialize: (s) => ({
+        numberTools: s.numberTools,
+        favoriteCurrencies: s.favoriteCurrencies,
         theme: s.theme,
         layout: s.layout,
         fontSize: s.fontSize,
@@ -101,6 +112,16 @@ export const useSettingsStore = create<SettingsStore>()(
       }),
       onRehydrateStorage: () => (state) => {
         if (!state) return;
+        // Preserve selections saved before the searchable language picker.
+        const saved = state.numberTools as NumberSettings & { english?: boolean; southAsian?: boolean; bengali?: boolean };
+        if (!saved.locales) {
+          const { english, southAsian, bengali, ...other } = saved;
+          const locales = [];
+          if (english) locales.push('en-US');
+          if (southAsian) locales.push('en-IN');
+          if (bengali) locales.push('bn-BD');
+          state.numberTools = { ...other, locales };
+        }
         const resolved = state.theme === 'system' ? getSystemTheme() : state.theme;
         applyTheme(resolved);
         state.resolvedTheme = resolved;

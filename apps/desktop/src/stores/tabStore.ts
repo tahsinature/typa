@@ -1,3 +1,4 @@
+import type { AmountChoice } from '@typa/engine';
 import { create } from 'zustand';
 
 export interface Tab {
@@ -9,6 +10,7 @@ export interface Tab {
   // Optional structured payload set by transforms that produce richer data
   // (e.g. phone-format). Not persisted; rebuilt on input change.
   outputData?: unknown;
+  amountChoice?: AmountChoice;
   selectedTransformId: string | null;
   lastExecMs: number | null;
 }
@@ -20,6 +22,7 @@ interface TabStore {
   closeTab: (id: string) => void;
   setActiveTab: (id: string) => void;
   updateInput: (id: string, index: number, text: string) => void;
+  chooseAmount: (id: string, choice: AmountChoice) => void;
   updateOutput: (id: string, text: string, data?: unknown) => void;
   updateExecTime: (id: string, ms: number) => void;
   setSelectedTransform: (id: string, transformId: string | null) => void;
@@ -88,10 +91,14 @@ export const useTabStore = create<TabStore>((set, get) => ({
         const inputs = [...t.inputs];
         while (inputs.length <= index) inputs.push('');
         inputs[index] = text;
-        return { ...t, inputs };
+        return { ...t, inputs, amountChoice: undefined };
       }),
     }));
   },
+
+  chooseAmount: (id, amountChoice) => set(s => ({
+    tabs: s.tabs.map(tab => tab.id === id ? { ...tab, amountChoice } : tab),
+  })),
 
   updateOutput: (id, text, data) => {
     set((s) => ({
