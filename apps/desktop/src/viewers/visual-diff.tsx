@@ -1,4 +1,5 @@
 import { DiffEditor, type Monaco } from "@monaco-editor/react";
+import { sharedEditorOptions } from "@/lib/monaco";
 import { SideBySideIcon } from "@/components/Icons";
 import { useTabStore } from "@/stores/tabStore";
 import { registerViewer } from "./registry";
@@ -55,6 +56,7 @@ function VisualDiffViewer({ theme }: { data: string; theme: "dark" | "light" }) 
       beforeMount={defineThemes}
       options={{
         readOnly: true,
+        unicodeHighlight: sharedEditorOptions.unicodeHighlight,
         minimap: { enabled: false },
         fontSize: 14,
         fontFamily: "'SF Mono', 'Fira Code', 'JetBrains Mono', ui-monospace, monospace",

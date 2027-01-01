@@ -148,6 +148,7 @@ export function defineMonacoThemes(monaco: Monaco) {
 }
 
 export const sharedEditorOptions: editor.IStandaloneEditorConstructionOptions = {
+  unicodeHighlight: { ambiguousCharacters: false },
   minimap: { enabled: false },
   fontFamily: "'SF Mono', 'Fira Code', 'JetBrains Mono', ui-monospace, monospace",
   fontWeight: "400",
