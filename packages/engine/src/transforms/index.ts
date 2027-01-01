@@ -5,6 +5,7 @@ import './hashing';
 import './formatting';
 import './web';
 import './numbers';
+import './number-tools';
 import './ratio';
 import './diff';
 import './image-diff';

@@ -1,3 +1,4 @@
+import { exchangeRate, validUsdRates } from '../exchange';
 import { CURRENCY } from './dimensions';
 import type { UnitDef } from './units';
 
@@ -41,10 +42,7 @@ export class CurrencyTable {
 
   /** Merges live rates over the fallback table. */
   setRates(rates: Record<string, number>): void {
-    this.rates = { ...FALLBACK_RATES };
-    for (const [code, rate] of Object.entries(rates)) {
-      if (/^[A-Z]{3}$/.test(code) && rate > 0) this.rates[code] = rate;
-    }
+    this.rates = { ...FALLBACK_RATES, ...validUsdRates(rates) };
     this.units.clear();
   }
 
@@ -68,7 +66,7 @@ export class CurrencyTable {
   private unit(code: string): UnitDef {
     let unit = this.units.get(code);
     if (!unit) {
-      unit = { symbol: code, dims: CURRENCY, factor: 1 / this.rates[code], label: code };
+      unit = { symbol: code, dims: CURRENCY, factor: exchangeRate(this.rates, code, 'USD')!, label: code };
       this.units.set(code, unit);
     }
     return unit;

@@ -11,7 +11,8 @@
   },
   "dependencies": {
     "diff": "^8.0.3",
-    "libphonenumber-js": "^1.11.0"
+    "libphonenumber-js": "^1.11.0",
+    "n2words": "6.5.0"
   },
   "devDependencies": {
     "@types/diff": "^8.0.0",

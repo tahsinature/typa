@@ -26,3 +26,8 @@ export {
 export { calculatorLabels } from './calc/document';
 export { calculatorHelp, appendCalculatorExample } from './calc/help';
 export type { HelpSection, HelpTopic } from './calc/help';
+export { defaultNumberSettings, numberToolsResult, type NumberSettings, type NumberReport, type NumberSection } from './transforms/number-tools';
+export { numberCurrencies, type Currency } from './number-tools/currency';
+export { numberLocales } from './number-tools/locales';
+export type { Amount, AmountChoice } from './number-tools/extract';
+export { exchangeRate, convertCurrency, validUsdRates, type Rates } from './exchange';
